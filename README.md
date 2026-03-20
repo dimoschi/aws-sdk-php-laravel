@@ -110,6 +110,33 @@ file instead of environment variable option if using php artisan `config:cache`.
 Learn more about [configuring the SDK](http://docs.aws.amazon.com/aws-sdk-php/v3/guide/guide/configuration.html) on
 the SDK's User Guide.
 
+### Credential Caching
+
+When using IAM roles for authentication (IRSA, EKS Pod Identity, EC2 instance profiles), the SDK resolves credentials via network calls on every PHP-FPM request. You can cache these credentials across requests by specifying a Laravel cache store.
+
+First, remove or empty the static credentials from your `config/aws.php` so the SDK uses the default credential provider chain:
+
+```php
+return [
+    // Remove or empty 'credentials' to use IAM roles
+    'region' => env('AWS_REGION', 'us-east-1'),
+    'version' => 'latest',
+    'credential_cache' => env('AWS_CREDENTIAL_CACHE', 'apc'),
+];
+```
+
+Or set the environment variable:
+
+```
+AWS_CREDENTIAL_CACHE=apc
+```
+
+**Recommended store:** `apc` (APCu) keeps credentials in PHP process memory, avoiding disk or network exposure. Ensure the `apcu` PHP extension is installed and enabled.
+
+Other stores (`file`, `redis`, `memcached`) also work but store credentials in locations accessible outside the PHP process.
+
+**Avoid** using `database` or `dynamodb` as the cache store, as this creates a circular dependency when the database itself uses IAM authentication.
+
 ### Usage
 
 In order to use the AWS SDK for PHP within your app, you need to retrieve it from the [Laravel Service
