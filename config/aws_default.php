@@ -22,4 +22,5 @@ return [
     'ua_append' => [
         'L5MOD/' . AwsServiceProvider::VERSION,
     ],
+    'credential_cache' => null,
 ];

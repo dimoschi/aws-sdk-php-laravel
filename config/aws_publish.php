@@ -25,4 +25,27 @@ return [
     'ua_append' => [
         'L5MOD/' . AwsServiceProvider::VERSION,
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Credential Cache Store
+    |--------------------------------------------------------------------------
+    |
+    | When using IAM roles (e.g., IRSA, EKS Pod Identity, EC2 instance
+    | profiles), the SDK resolves credentials via network calls (STS, IMDS)
+    | on every PHP-FPM request. Set this to a Laravel cache store name to
+    | cache resolved credentials across requests.
+    |
+    | Recommended: 'apc' (APCu) for security -- credentials stay in process
+    | memory, not on disk or network-accessible stores.
+    |
+    | This setting is ignored when static credentials (key/secret) are
+    | provided above. Remove or empty the credentials array to use
+    | IAM role-based auth with caching.
+    |
+    | Supported: Any Laravel cache store ('apc', 'file', 'redis', etc.)
+    | Avoid: 'database', 'dynamodb' (circular dependency risk)
+    |
+    */
+    'credential_cache' => env('AWS_CREDENTIAL_CACHE', null),
 ];
