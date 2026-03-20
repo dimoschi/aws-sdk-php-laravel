@@ -60,6 +60,82 @@ abstract class AwsServiceProviderTest extends TestCase
         }));
     }
 
+    public function testCredentialCacheWiresPsr16Adapter()
+    {
+        $app = $this->setupApplication();
+
+        // Remove static credentials so caching applies
+        $app->make('config')->set('aws.credentials', null);
+        $app->make('config')->set('aws.credential_cache', 'array');
+
+        // Register cache manager with an array store
+        $app->make('config')->set('cache.stores.array', ['driver' => 'array']);
+        $app->make('config')->set('cache.default', 'array');
+        $app->singleton('cache', function ($app) {
+            return new \Illuminate\Cache\CacheManager($app);
+        });
+        $app->singleton('cache.store', function ($app) {
+            return $app['cache']->driver();
+        });
+
+        $this->setupServiceProvider($app);
+
+        // Resolve the SDK singleton to trigger the closure.
+        // If credential_cache leaked into SDK config, the SDK constructor
+        // would throw an InvalidArgumentException for the unknown option.
+        $sdk = $app['aws'];
+        $this->assertInstanceOf('Aws\Sdk', $sdk);
+    }
+
+    public function testCredentialCacheIsSkippedWithStaticCredentials()
+    {
+        $app = $this->setupApplication();
+
+        // Configure BOTH credential_cache AND static credentials
+        $app->make('config')->set('aws.credential_cache', 'array');
+        $app->make('config')->set('aws.credentials', [
+            'key' => 'my-key',
+            'secret' => 'my-secret',
+        ]);
+
+        $this->setupServiceProvider($app);
+
+        // Static credentials should be used as-is
+        $s3 = $app['aws']->createClient('S3');
+        $credentials = $s3->getCredentials()->wait();
+        $this->assertEquals('my-key', $credentials->getAccessKeyId());
+        $this->assertEquals('my-secret', $credentials->getSecretKey());
+    }
+
+    public function testCredentialCacheAppliesWhenCredentialsAreEmpty()
+    {
+        $app = $this->setupApplication();
+
+        // Empty key/secret (the default in aws_publish.php)
+        $app->make('config')->set('aws.credentials', [
+            'key' => '',
+            'secret' => '',
+        ]);
+        $app->make('config')->set('aws.credential_cache', 'array');
+
+        // Register cache manager
+        $app->make('config')->set('cache.stores.array', ['driver' => 'array']);
+        $app->make('config')->set('cache.default', 'array');
+        $app->singleton('cache', function ($app) {
+            return new \Illuminate\Cache\CacheManager($app);
+        });
+        $app->singleton('cache.store', function ($app) {
+            return $app['cache']->driver();
+        });
+
+        $this->setupServiceProvider($app);
+
+        // Should resolve without error (credential_cache was extracted,
+        // Psr16CacheAdapter was set as credentials)
+        $sdk = $app['aws'];
+        $this->assertInstanceOf('Aws\Sdk', $sdk);
+    }
+
     /**
      * @return Container
      */
